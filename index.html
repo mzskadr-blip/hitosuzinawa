@@ -105,7 +105,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hi
 <div id="stamp-toast-wrap" class="stamp-toast-wrap"></div>
 <div id="app">
   <header class="header">
-    <div class="brand"><span style="font-size:1.4rem;">➰</span><h1>ヒトスジナワ <small>Online v13</small></h1></div>
+    <div class="brand"><span style="font-size:1.4rem;">➰</span><h1>ヒトスジナワ <small>Online v14</small></h1></div>
     <div class="row">
       <button id="btn-notify" class="btn btn-sm btn-outline">🔔 通知OFF</button>
       <button id="btn-rules" class="btn btn-sm btn-outline">❓ ルール</button>
@@ -129,6 +129,18 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hi
       <div class="code-box"><span class="muted">招待ID（数字4ケタ）</span><strong id="lob-id">----</strong><button id="btn-copy" class="btn btn-sm btn-outline">IDをコピー</button></div>
       <h3 style="margin:0 0 8px;">参加メンバー（<span id="lob-cnt">0</span> / 8人）</h3>
       <ul id="lob-list" class="player-list"></ul>
+      <div id="lob-settings" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;">
+        <div style="font-weight:800;margin-bottom:8px;">⚙️ ゲーム設定</div>
+        <div id="lob-settings-host" class="hidden">
+          <label style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">初期手札
+            <select id="sel-initial-hand" class="btn btn-sm btn-outline"><option value="3">3枚</option><option value="4">4枚</option><option value="5">5枚</option><option value="6">6枚</option><option value="7">7枚</option></select></label>
+          <label style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">出せる時のパス
+            <select id="sel-pass-mode" class="btn btn-sm btn-outline"><option value="none">なし（今まで通り）</option><option value="free">自由にOK</option><option value="limited">回数制限あり</option></select></label>
+          <label id="row-pass-limit" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">パス回数（1人あたり）
+            <select id="sel-pass-limit" class="btn btn-sm btn-outline"><option value="3">3回まで</option><option value="4">4回まで</option><option value="5">5回まで</option></select></label>
+        </div>
+        <div id="lob-settings-view" class="muted" style="font-weight:700;"></div>
+      </div>
       <div id="lob-host-box" class="hidden"><button id="btn-start" class="btn btn-primary btn-block">ゲームを開始する</button></div>
       <p id="lob-wait" class="muted" style="text-align:center;font-weight:700;">ホストが開始するのを待っています...</p>
       <button id="btn-leave" class="btn btn-outline btn-block" style="margin-top:10px;">ルームを退出</button>
@@ -141,6 +153,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hi
         <span class="badge">ID: <strong id="g-id">----</strong></span>
         <span class="badge" id="g-sheet">お題: -</span>
         <span class="badge">山札: <strong id="g-deck">0</strong>枚</span>
+        <span class="badge" id="g-settings">設定: -</span>
         <span class="badge hidden" id="g-pass-streak" style="border-color:#ef4444;color:#fca5a5;">連続パス: 0</span>
       </div>
       <div id="g-host-box" class="row hidden">
@@ -235,7 +248,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hi
     <li><strong>色のルール：</strong>青＋ピンク＝<strong>紫</strong>／青＋黄＝<strong>緑</strong>／ピンク＋黄＝<strong>オレンジ</strong>。</li>
     <li><strong>通常のスケルトン（[重]）：</strong>すでに出してあるカードには重ねられません。<strong>手札の青・ピンク・黄のみのラインカードと2枚1組</strong>で空きマスに配置します。</li>
     <li><strong>交差スケルトン（[重]）：</strong>2枚組では出せず、<strong>すでに盤面に置かれているまっすぐなラインカード</strong>の上にのみ1枚重ねられます（交差で連続した直線を乗り越える配置も可能です）。</li>
-    <li><strong>パス制限：</strong>ラインカードや2枚組が置けるときはパスできません。出せる手が何もない時、または<strong>交差スケルトンしか置けない時</strong>はパスできます。</li>
+    <li><strong>初期手札・パス設定：</strong>ロビーでホストが初期手札（3〜7枚）と、出せる時のパス（なし／自由にOK／1人あたり3〜5回まで）を選べます。出せる手が何もない時、または<strong>交差スケルトンしか置けない時</strong>のパスは回数に数えません。</li>
   </ul><button id="btn-rules-close" class="btn btn-primary btn-block">閉じる</button></div></div>
 </div>
 
@@ -512,7 +525,7 @@ window.addEventListener("focus",()=>{clearTabFlash();if(roomData)renderAll();});
 async function generate4DigitId(){for(let i=0;i<20;i++){const id=String(Math.floor(Math.random()*10000)).padStart(4,"0"),s=await get(ref(db,`rooms/${id}`));if(!s.exists())return id;}throw new Error("空きIDが見つかりませんでした。");}
 const getPlayerName=()=>$("inp-name").value.trim()||"プレイヤー";
 
-$("btn-create").onclick=async()=>{try{const id=await generate4DigitId();await set(ref(db,`rooms/${id}`),{id,hostUid:myUid,status:"lobby",createdAt:Date.now(),players:{[myUid]:{uid:myUid,name:getPlayerName(),online:true,order:0,hand:[]}}});subscribeRoom(id);}catch(e){showErr("home-err","部屋の作成に失敗しました: "+e.message);}};
+$("btn-create").onclick=async()=>{try{const id=await generate4DigitId();await set(ref(db,`rooms/${id}`),{id,hostUid:myUid,status:"lobby",createdAt:Date.now(),settings:{initialHand:3,passMode:"none",passLimit:3},players:{[myUid]:{uid:myUid,name:getPlayerName(),online:true,order:0,hand:[]}}});subscribeRoom(id);}catch(e){showErr("home-err","部屋の作成に失敗しました: "+e.message);}};
 $("btn-join").onclick=async()=>{
   try{
     const id=$("inp-room").value.trim();if(!/^\d{4}$/.test(id))return showErr("home-err","招待IDは数字4ケタで入力してください。");
@@ -536,12 +549,18 @@ function subscribeRoom(id){
   onValue(roomRef,snap=>{if(!snap.exists()){alert("ルームが閉じられました。");location.reload();return;}const fl=roomData===null;roomData=snap.val();if(fl){const rl=roomData.reactions||[];lastSeenReactionId=rl.length?rl[rl.length-1].id:"";}renderAll();});
 }
 
+function getSettings(){const st=(roomData&&roomData.settings)||{};return{initialHand:Math.min(7,Math.max(3,Number(st.initialHand)||3)),passMode:["none","free","limited"].includes(st.passMode)?st.passMode:"none",passLimit:Math.min(5,Math.max(3,Number(st.passLimit)||3))};}
+function settingsLabel(st){return `初期手札${st.initialHand}枚・出せる時のパス${st.passMode==="free"?"自由":st.passMode==="limited"?`1人${st.passLimit}回まで`:"なし"}`;}
+async function saveSettings(){if(!roomId||roomData.hostUid!==myUid)return;await update(ref(db,`rooms/${roomId}`),{settings:{initialHand:Number($("sel-initial-hand").value),passMode:$("sel-pass-mode").value,passLimit:Number($("sel-pass-limit").value)}});}
+["sel-initial-hand","sel-pass-mode","sel-pass-limit"].forEach(id=>{$(id).onchange=()=>saveSettings();});
+
 async function startGame(){
   const players=Object.values(roomData.players||{});if(!players.length)return;
   const deck=createDeck(),theme=THEMES[Math.floor(Math.random()*THEMES.length)],shuffled=[...players].sort(()=>Math.random()-0.5),nextPlayers={};
-  shuffled.forEach((p,idx)=>{const hand=[];for(let k=0;k<3&&deck.length;k++)hand.push(deck.pop());nextPlayers[p.uid]={...p,order:idx,hand,lastDrawnId:null};});
+  const settings=getSettings();
+  shuffled.forEach((p,idx)=>{const hand=[];for(let k=0;k<settings.initialHand&&deck.length;k++)hand.push(deck.pop());nextPlayers[p.uid]={...p,order:idx,hand,lastDrawnId:null,voluntaryPasses:0};});
   selectedHandIds=[];rotSteps=0;skelFlip180=false;pendingPos=null;hintKey=null;lastSeenReactionId="";
-  await update(ref(db,`rooms/${roomId}`),{status:"playing",themeId:theme.id,themeName:theme.name,deck,board:buildThemeBoardCells(theme),players:nextPlayers,turnOrder:shuffled.map(p=>p.uid),turnIndex:0,hasDrawn:false,passStreak:0,lastKey:null,history:[],reactions:[],endedAt:null});
+  await update(ref(db,`rooms/${roomId}`),{status:"playing",settings,themeId:theme.id,themeName:theme.name,deck,board:buildThemeBoardCells(theme),players:nextPlayers,turnOrder:shuffled.map(p=>p.uid),turnIndex:0,hasDrawn:false,passStreak:0,lastKey:null,history:[],reactions:[],endedAt:null});
 }
 
 $("btn-start").onclick=()=>startGame();
@@ -563,6 +582,9 @@ function renderLobby(){
   $("lob-cnt").textContent=list.length;$("lob-list").innerHTML="";
   list.forEach(p=>{const li=document.createElement("li");li.innerHTML=`<span>${esc(p.name)} ${p.uid===roomData.hostUid?"👑":""}</span><span class="muted">${p.online?"●":"離脱"}</span>`;$("lob-list").appendChild(li);});
   const isHost=roomData.hostUid===myUid;$("lob-host-box").classList.toggle("hidden",!isHost);$("lob-wait").classList.toggle("hidden",isHost);
+  const st=getSettings();$("lob-settings-host").classList.toggle("hidden",!isHost);$("lob-settings-view").classList.toggle("hidden",isHost);
+  if(isHost){$("sel-initial-hand").value=String(st.initialHand);$("sel-pass-mode").value=st.passMode;$("sel-pass-limit").value=String(st.passLimit);$("row-pass-limit").style.display=st.passMode==="limited"?"flex":"none";}
+  else $("lob-settings-view").textContent=settingsLabel(st);
 }
 
 function renderBoardInto(el,board,interactive=false,lastKey=null,pendOverlay=null,hlKey=null){
@@ -620,7 +642,7 @@ function renderGame(){
   const players=roomData.players||{},deck=roomData.deck||[],myP=players[myUid]||{},hand=myP.hand||[],board=roomData.board||{};
   const onlineCount=order.filter(uid=>players[uid]?.online).length,passStreak=roomData.passStreak||0;
 
-  $("g-id").textContent=roomData.id;$("g-sheet").textContent=`お題: ${roomData.themeName||"-"}`;$("g-deck").textContent=deck.length;
+  $("g-id").textContent=roomData.id;$("g-sheet").textContent=`お題: ${roomData.themeName||"-"}`;$("g-deck").textContent=deck.length;$("g-settings").textContent="設定: "+settingsLabel(getSettings());
   const ps=$("g-pass-streak");if(deck.length===0){ps.classList.remove("hidden");ps.textContent=`山札0・連続パス: ${passStreak}/${Math.max(1,onlineCount)}`;}else ps.classList.add("hidden");
   $("g-host-box").classList.toggle("hidden",!isHost);
   const curP=players[curUid];$("btn-skip-off").classList.toggle("hidden",!(isHost&&curP&&!curP.online));
@@ -637,9 +659,13 @@ function renderGame(){
   const readyToPlay=isMyTurn&&(roomData.hasDrawn||deck.length===0);
   $("btn-draw").classList.toggle("hidden",!(isMyTurn&&!roomData.hasDrawn&&deck.length>0));
   const requiredMove=readyToPlay?findFirstValidMove(board,hand,false):null,anyMove=readyToPlay?(requiredMove||findFirstValidMove(board,hand,true)):null;
-  $("btn-pass").disabled=!(readyToPlay&&!requiredMove);$("btn-hint").classList.toggle("hidden",!(readyToPlay&&anyMove));
+  const stg=getSettings(),myPasses=roomData.players[myUid]?.voluntaryPasses||0,passLeft=Math.max(0,stg.passLimit-myPasses);
+  const canVoluntaryPass=stg.passMode==="free"||(stg.passMode==="limited"&&passLeft>0);
+  $("btn-pass").disabled=!(readyToPlay&&(!requiredMove||canVoluntaryPass));
+  $("btn-pass").textContent=stg.passMode==="limited"?`パス（残り${passLeft}回）`:"パス";
+  $("btn-hint").classList.toggle("hidden",!(readyToPlay&&anyMove));
 
-  if(readyToPlay)$("g-hint").textContent=requiredMove?"※ 出せるカードがあるためパスできません（見つからない時は「💡 置ける場所ヒント」を押してください）。":(anyMove?"✅ 交差スケルトンしか置けないため「パス」できます（盤面の直線に交差を置くことも可能です）。":"✅ 出せるカード（合法手）がないため「パス」できます。");
+  if(readyToPlay)$("g-hint").textContent=requiredMove?(canVoluntaryPass?(stg.passMode==="limited"?`✅ 出せるカードがありますが、パスできます（残り${passLeft}回）。`:"✅ 出せるカードがありますが、自由にパスできます。"):(stg.passMode==="limited"?"※ パス回数を使い切ったため、出せるカードがある時はパスできません。":"※ 出せるカードがあるためパスできません（見つからない時は「💡 置ける場所ヒント」を押してください）。")):(anyMove?"✅ 交差スケルトンしか置けないため「パス」できます（回数には数えません）。":"✅ 出せるカード（合法手）がないため「パス」できます（回数には数えません）。");
   else $("g-hint").textContent="※ 他の人の手番中やドロー前も、手札を選んで組み合わせや盤面配置をお試しできます。";
 
   selectedHandIds=selectedHandIds.filter(id=>hand.some(c=>c.id===id));
@@ -707,12 +733,15 @@ function nextTurnIndex(){const o=roomData.turnOrder||[],p=roomData.players||{};f
 
 $("btn-pass").onclick=async()=>{
   const board=roomData.board||{},hand=roomData.players[myUid]?.hand||[];
-  if(findFirstValidMove(board,hand,false))return showErr("g-msg","配置できるカードがあるためパスできません。");
+  const stg=getSettings(),myPasses=roomData.players[myUid]?.voluntaryPasses||0;
+  const voluntary=!!findFirstValidMove(board,hand,false);
+  if(voluntary&&stg.passMode==="none")return showErr("g-msg","配置できるカードがあるためパスできません。");
+  if(voluntary&&stg.passMode==="limited"&&myPasses>=stg.passLimit)return showErr("g-msg","パス回数を使い切っています。");
   const order=roomData.turnOrder||[],players=roomData.players||{},onlineCount=Math.max(1,order.filter(uid=>players[uid]?.online).length),deckLen=(roomData.deck||[]).length;
   const nextStreak=deckLen===0?(roomData.passStreak||0)+1:0,isGameOver=deckLen===0&&nextStreak>=onlineCount;
-  const hist=[...(roomData.history||[]),{type:"pass",uid:myUid,name:roomData.players[myUid].name,at:Date.now()}];
+  const hist=[...(roomData.history||[]),{type:"pass",uid:myUid,name:roomData.players[myUid].name,at:Date.now(),voluntary}];
   selectedHandIds=[];rotSteps=0;skelFlip180=false;pendingPos=null;hintKey=null;$("g-hint-banner").classList.add("hidden");
-  await update(ref(db,`rooms/${roomId}`),{history:hist,passStreak:nextStreak,status:isGameOver?"gameover":"playing",endedAt:isGameOver?Date.now():null,turnIndex:isGameOver?roomData.turnIndex:nextTurnIndex(),hasDrawn:false});
+  await update(ref(db,`rooms/${roomId}`),{history:hist,passStreak:nextStreak,[`players/${myUid}/voluntaryPasses`]:voluntary?myPasses+1:myPasses,status:isGameOver?"gameover":"playing",endedAt:isGameOver?Date.now():null,turnIndex:isGameOver?roomData.turnIndex:nextTurnIndex(),hasDrawn:false});
 };
 
 $("btn-skip-off").onclick=async()=>{await update(ref(db,`rooms/${roomId}`),{turnIndex:nextTurnIndex(),hasDrawn:false});};
